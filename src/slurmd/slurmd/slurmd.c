@@ -2553,7 +2553,24 @@ static void _dynamic_init(void)
 		 * dynamic future nodes need to be mapped to a slurm.conf node
 		 * in order to load in correct configs (e.g. gres, etc.). First
 		 * get the mapped node_name from the slurmctld.
+		 *
+		 * Load GRES before this first (mapping) registration so it
+		 * reports the node's actual GRES rather than none. The configs
+		 * have already been fetched by _establish_configuration(), so
+		 * AutoDetect in gres.conf works here; the node tables are not
+		 * built yet, so find_node_record2() in _load_gres() returns NULL
+		 * and we get a pure autodetect (count + type, no per-node
+		 * File/Cores/Links merge) -- which is all slurmctld needs to
+		 * validate the registration. _load_gres() runs again after
+		 * _read_config() to fill in the per-node details.
+		 *
+		 * Without this, slurmctld validates the mapping registration
+		 * whenever it already has a node record for it (i.e. on any
+		 * re-registration after the node was first mapped) and drains
+		 * the node for "gres/gpu count reported lower than configured"
+		 * before the post-config-load registration arrives.
 		 */
+		_load_gres();
 		send_registration_msg(SLURM_SUCCESS);
 
 		/* send registration again after loading everything in */
